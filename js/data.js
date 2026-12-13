@@ -3,7 +3,9 @@ function iso(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-const today = iso(new Date());
+const today = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Vientiane', year: 'numeric', month: '2-digit', day: '2-digit'
+}).format(new Date());
 
 // ປັບວັນເລີ່ມ/ສິ້ນສຸດພາກຮຽນໄດ້ທີ່ນີ້.
 const semester = { start: '2026-09-01', end: '2027-05-31' };
@@ -30,7 +32,7 @@ function monday(date) {
 }
 
 function fmt(date) {
-  return new Date(date + 'T12:00:00').toLocaleDateString('lo-LA', {
+  return new Date(date + 'T12:00:00+07:00').toLocaleDateString('lo-LA', {
     day: 'numeric', month: 'long', year: 'numeric'
   });
 }
@@ -38,7 +40,7 @@ function fmt(date) {
 function semesterClasses() {
   const lessons = [];
   for (let date = semester.start, index = 0; date <= semester.end; date = add(date, 1)) {
-    const weekday = new Date(date + 'T12:00:00').getDay();
+    const weekday = new Date(date + 'T12:00:00+07:00').getDay();
     weeklyLessons.filter(lesson => lesson.weekday === weekday).forEach(lesson => {
       lessons.push({ ...lesson, id: `ceit-y2-s2-${index++}`, date, teacher: '', status: 'pending' });
     });

@@ -25,10 +25,12 @@ function renderList(container, items, makeElement) {
 
 function classCard(item) {
   const card = cloneTemplate('class-template');
-  card.dataset.action = 'class:' + item.id;
+  card.disabled = true;
   fieldIn(card, 'title').textContent = item.title;
-  fieldIn(card, 'status').append(statusBadge(item.status));
-  fieldIn(card, 'details').textContent = `${item.start}–${item.end} · ${item.room}`;
+  const status = fieldIn(card, 'status');
+  status.hidden = !item.status;
+  if (item.status) status.append(statusBadge(item.status));
+  fieldIn(card, 'details').textContent = `${item.start}–${item.end}${item.room ? ` · ${item.room}` : ''}`;
   return card;
 }
 
@@ -162,7 +164,7 @@ function editor(type, id) {
 function updatePersonalWarning() {
   const values = Object.fromEntries(new FormData($('#editor')));
   const matches = editorType === 'event'
-    ? db.classes.filter(item => item.status !== 'cancelled' && overlap(item, values)) : [];
+    ? db.classes.filter(item => !item.activity && item.status !== 'cancelled' && overlap(item, values)) : [];
   $('#warning').hidden = !matches.length;
   $('#warning-classes').textContent = matches.map(item => item.title).join(', ');
 }

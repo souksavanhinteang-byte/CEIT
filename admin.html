@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>ຈັດການລະບົບ · CEIT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body.auth-pending > :not(#auth-status) { visibility: hidden; }
+    #auth-status { display: none; position: fixed; inset: 0; z-index: 1000; place-content: center; padding: 24px; background: #f3f7fc; color: #19395c; text-align: center; }
+    body.auth-pending #auth-status, body.auth-failed #auth-status { display: grid; }
+    body.auth-failed > :not(#auth-status) { display: none; }
+    .admin-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+    .admin-card { min-width: 0; }
+    .admin-card strong { display: block; margin-top: 12px; color: #345ba5; font-size: 32px; }
+    .admin-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    #member-search, #allowed-email { display: block; width: 100%; max-width: 100%; margin: 8px 0 16px; padding: 12px; border: 1px solid #dce4ee; border-radius: 10px; background: #f3f7fc; color: #19395c; font: inherit; }
+    #allow-email-form button { min-height: 48px; }
+    @media (max-width: 900px) { .admin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .admin-cards { grid-template-columns: 1fr; } }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/class-sessions.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body class="auth-pending">
+  <div id="auth-status" role="status" aria-live="polite">ກຳລັງກວດສອບບັນຊີ… <a href="auth.html">ເຂົ້າລະບົບ</a></div>
+  <button id="menu" type="button" class="mobile" aria-expanded="false" aria-controls="sidebar">☰ ເມນູ</button>
+  <aside id="sidebar">
+    <div class="brand">CEIT</div>
+    <p>ຄະນະວິສະວະກຳ · ມະຫາວິທະຍາໄລແຫ່ງຊາດລາວ</p>
+    <div class="profile"><b>CEIT Campus Planner</b><br>ມຸມມອງຜູ້ຈັດການ</div>
+    <nav aria-label="ກັບໄປມຸມມອງນັກສຶກສາ">
+      <a href="index.html">← ມຸມມອງນັກສຶກສາ</a>
+    </nav>
+    <nav aria-label="ການຈັດການ">
+      <a href="#overview" class="active" aria-current="page">01 ພາບລວມ</a>
+      <a href="#members">02 ສະມາຊິກ</a>
+      <a href="#subjects">03 ວິຊາຮຽນ</a>
+      <a href="#rooms">04 ຫ້ອງຮຽນ</a>
+      <a href="#bookings">05 ການຈອງ</a>
+      <a href="#roles" data-owner-only hidden>06 ຈັດການສິດ</a>
+    </nav>
+    <footer>
+      <p>ບັນຊີ: <span id="role"></span></p>
+      <button id="logout" type="button">↪ ອອກຈາກລະບົບ</button>
+    </footer>
+  </aside>
+  <main>
+    <header class="flex justify-between items-center gap-4">
+      <h1>ພາບລວມຜູ້ຈັດການ</h1>
+      <span class="badge yellow">CEIT · ADMIN</span>
+    </header>
+    <p class="muted">ສະຖິຕິຈາກ Supabase · ສິດຖືກຄວບຄຸມໂດຍ RLS</p>
+    <section id="overview" class="admin-cards" aria-label="ສະຫຼຸບລະບົບ">
+      <article class="card admin-card" id="members"><h2>ສະມາຊິກ</h2><p>ຈຳນວນບັນຊີທີ່ມອງເຫັນ</p><strong data-count="members" aria-live="polite">…</strong></article>
+      <article class="card admin-card" id="subjects"><h2>ວິຊາຮຽນ</h2><p>ລາຍການວິຊາ</p><strong data-count="subjects" aria-live="polite">…</strong></article>
+      <article class="card admin-card" id="rooms"><h2>ຫ້ອງຮຽນ</h2><p>ລາຍການຫ້ອງ</p><strong data-count="rooms" aria-live="polite">…</strong></article>
+      <article class="card admin-card" id="bookings"><h2>ລໍຖ້າຢືນຢັນ</h2><p>ຄຳຂໍຈອງທີ່ຍັງຄ້າງ</p><strong data-count="pendingBookings" aria-live="polite">…</strong></article>
+    </section>
+    <p id="admin-message" class="muted" role="status" aria-live="polite">ກຳລັງໂຫຼດສະຖິຕິ…</p>
+    <section class="card" aria-labelledby="class-status-heading">
+      <h2 id="class-status-heading">ຈັດການສະຖານະຄາບຮຽນ</h2>
+      <label for="class-status-date">ເລືອກວັນທີ</label>
+      <input id="class-status-date" type="date">
+      <p id="class-status-message" role="status" aria-live="polite">ກຳລັງໂຫຼດຄາບຮຽນ…</p>
+      <div id="class-status-list" class="admin-links"></div>
+      <template id="class-status-template">
+        <article class="card admin-card">
+          <h3 data-field="title"></h3>
+          <p data-field="details"></p>
+          <span data-field="badge"></span>
+          <label data-field="label">ສະຖານະ
+            <select data-field="select" aria-label="ປ່ຽນສະຖານະ">
+          <option value="pending">ລໍຖ້າຢືນຢັນ</option>
+              <option value="confirmed">ຢືນຢັນການຮຽນ</option>
+              <option value="cancelled">ຍົກເລີກການຮຽນ</option>
+            </select>
+          </label>
+        </article>
+      </template>
+    </section>
+    <section class="card" aria-labelledby="members-heading">
+      <h2 id="members-heading">ຈັດການສະມາຊິກ</h2>
+      <label for="member-search">ຄົ້ນຫາດ້ວຍຊື່ ຫຼື ລະຫັດນັກສຶກສາ</label>
+      <input id="member-search" type="search" autocomplete="off">
+      <p id="member-message" role="status" aria-live="polite"></p>
+      <div id="member-list" class="admin-links"></div>
+    </section>
+    <section class="card" aria-labelledby="allowlist-heading">
+      <h2 id="allowlist-heading">ອີເມວທີ່ອະນຸຍາດ</h2>
+      <form id="allow-email-form">
+        <label for="allowed-email">ເພີ່ມອີເມວ (ແຍກຫຼາຍອີເມວດ້ວຍ comma ຫຼື ຂຶ້ນແຖວໃໝ່)</label>
+        <textarea id="allowed-email" rows="3" required></textarea>
+        <button class="primary" type="submit">ເພີ່ມອີເມວ</button>
+      </form>
+      <p id="allow-email-message" role="status" aria-live="polite"></p>
+      <ul id="allowed-email-list"></ul>
+    </section>
+    <section class="card" aria-labelledby="management-heading">
+      <h2 id="management-heading">ສ່ວນຈັດການ</h2>
+      <div class="admin-links">
+        <a href="#members">ຈັດການສະມາຊິກ</a>
+        <a href="#subjects">ຈັດການວິຊາຮຽນ</a>
+        <a href="#rooms">ຈັດການຫ້ອງຮຽນ</a>
+        <a href="#bookings">ກວດຄຳຂໍຈອງ</a>
+        <a href="#roles" data-owner-only hidden>ຈັດການບົດບາດ (Owner)</a>
+      </div>
+      <p class="muted">ສ່ວນຈັດການຈະເພີ່ມໃນໄລຍະຕໍ່ໄປ.</p>
+    </section>
+  </main>
+</body>
+</html>

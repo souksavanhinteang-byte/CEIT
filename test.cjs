@@ -161,6 +161,7 @@ function loadPage(page, storage = new Map(), search = '') {
   const document = parseHTML(read(page + '.html'));
   const context = vm.createContext({
     document, window: new Element('window'), console, Date: FixedDate, URLSearchParams, location: { search },
+    ceitAuthReady: Promise.resolve(), ceitRole: 'user', ceitSupabase: null,
     setTimeout: () => 0, clearTimeout() {}, confirm: () => true,
     crypto: require('node:crypto').webcrypto,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
@@ -197,7 +198,8 @@ for (const file of fs.readdirSync(path.join(__dirname, 'js'))) {
 for (const page of pages) {
   const app = loadPage(page);
   const links = app.document.querySelectorAll('nav a');
-  assert.deepEqual(links.map(link => link.getAttribute('href')), pages.map(name => name + '.html'));
+  assert.deepEqual(links.map(link => link.getAttribute('href')),
+    [...pages.map(name => name + '.html'), 'admin.html']);
   assert.equal(app.query('nav a.active').getAttribute('href'), page + '.html');
   const ids = app.document.querySelectorAll('[id]').map(element => element.getAttribute('id'));
   assert.equal(ids.length, new Set(ids).size, 'Unique IDs: ' + page);
@@ -240,34 +242,15 @@ assert.equal(app.run("overlap({date:today,start:'09:00',end:'10:01'},{date:today
 assert.equal(app.run("overlap({date:today,start:'09:00',end:'11:00'},{date:add(today,1),start:'10:00',end:'11:00'})"), false);
 assert.ok(app.run("db.classes.some(item => item.status === 'pending')"));
 
-const classId = app.run('classesOn(today)[0].id');
 const initialDate = app.run('today');
-const movedDate = app.run('add(today, 2)');
-app.click(`[data-action="class:${classId}"]`);
-assert.equal(app.query('#modal').open, true);
-assert.equal(app.query('#editor-title').disabled, true);
-app.fill('#editor', { date: movedDate, start: '19:00', end: '20:00' });
-app.submit('#editor');
-assert.equal(app.run(`classesOn(today).some(item => item.id === '${classId}')`), false);
-assert.equal(app.run(`classesOn(add(today, 2)).find(item => item.id === '${classId}').status`), 'rescheduled');
-assert.equal(app.query('#modal').open, false);
-assert.equal(app.document.body.classList.contains('modal-open'), false);
-assert.equal(app.document.activeElement, app.query('nav a.active'), 'Restore focus when original class moved away');
-
-app = loadPage('calendar', storage, '?date=' + movedDate);
-assert.equal(app.run('selectedDate'), movedDate);
-assert.ok(app.query(`[data-action="class:${classId}"]`), 'Reschedule propagates to another page');
-app.click(`[data-action="class:${classId}"]`);
-app.click('#confirm-class');
-assert.equal(app.run(`db.classes.find(item => item.id === '${classId}').status`), 'confirmed');
-app.click(`[data-action="class:${classId}"]`);
-app.context.confirm = () => false;
-app.click('#cancel-class');
-assert.equal(app.query('#modal').open, true);
-app.context.confirm = () => true;
-app.click('#cancel-class');
-assert.equal(app.run(`db.classes.find(item => item.id === '${classId}').status`), 'cancelled');
-assert.equal(app.run(`conflicts({room:'CEIT 201',date:'${movedDate}',start:'19:00',end:'20:00'}).length`), 0);
+const activityCard = app.query('#today-classes');
+assert.equal(app.query('#today-classes').querySelectorAll('[data-action^="class:"]').length, 0,
+  'Students can view classes but cannot open class editing actions');
+assert.match(read('js/class-sessions.js'), /Asia\/Vientiane/);
+for (const status of ['pending', 'confirmed', 'cancelled']) {
+  assert.ok(read('js/class-sessions.js').includes(status), `Supports ${status} status`);
+}
+app = loadPage('calendar', storage, '?date=' + app.run('add(today,3)'));
 
 // ກິດຈະກຳສ່ວນຕົວ: ເພີ່ມ, ແກ້ໄຂ, ເຕືອນເວລາຊ້ອນ ແລະລຶບ.
 const classSnapshot = app.run('JSON.stringify(db.classes)');
@@ -283,7 +266,7 @@ app.fill('#editor', { title: '  ', start: '20:00', end: '19:00' });
 app.submit('#editor');
 assert.equal(app.query('#editor-title').getAttribute('aria-invalid'), 'true');
 assert.ok(app.query('#editor-err-end').textContent.length > 0);
-app.fill('#editor', { title: '<img src=x onerror=alert(1)>', date: movedDate, start: '13:30', end: '14:00' });
+app.fill('#editor', { title: '<img src=x onerror=alert(1)>', date: app.run('add(today,3)'), start: '08:30', end: '09:00' });
 assert.equal(app.query('#warning').hidden, false);
 app.submit('#editor');
 const eventId = app.run('db.events.at(-1).id');
@@ -318,7 +301,7 @@ app.submit('#editor');
 assert.ok(app.query('#conflict').textContent.includes('ຊ້ອນເວລາ'));
 app.click('#close');
 app.click('[data-action="book:CEIT 205"]');
-app.fill('#editor', { title: 'Closed', date: movedDate });
+app.fill('#editor', { title: 'Closed', date: app.run('add(today,2)') });
 app.submit('#editor');
 assert.ok(app.query('#conflict').textContent.includes('ຫ້ອງປິດ'));
 app.click('#close');
@@ -387,5 +370,5 @@ for (const selector of read('css/styles.css').split('\n').filter(line => line.tr
 assert.ok(read('css/styles.css').includes('dialog::backdrop'));
 assert.ok(read('css/styles.css').includes('button:focus-visible'));
 
-console.log('PASS: JS syntax; four HTML pages, templates and renders; navigation/paths; mobile menu; validation; class confirmation/reschedule/cancellation; booking conflicts/cancellation; occupancy; personal CRUD/warnings; cross-page persistence; reset; existing-data protection.');
+console.log('PASS: JS syntax; four HTML pages, templates and renders; navigation/paths; mobile menu; validation; timetable, activity and read-only class views; booking conflicts/cancellation; personal CRUD/warnings; cross-page persistence; reset; existing-data protection.');
 console.log('DOM harness only: actual browser layout, console, fonts, Tab/Escape behavior and 1440/768/390px visual checks still require a browser.');

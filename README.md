@@ -155,3 +155,10 @@ Get-ChildItem js/*.js | ForEach-Object { node --check $_.FullName }
 6. ທົດລອງຊື່ກິດຈະກຳຍາວ, ຂໍ້ມູນວ່າງ, ເວລາຜິດ, booking conflict ແລະ reload ຫຼັງບັນທຶກ.
 
 ຍັງບໍ່ຢືນຢັນວ່າ browser console ບໍ່ມີ errors, ບໍ່ມີ clipping ຫຼື visual layout ຜ່ານທຸກຂະໜາດ.
+## Language Rules
+
+- Always respond to me in Lao (ພາສາລາວ).
+- Use English for programming terminology.
+- Keep all website UI text in Lao.
+- Keep explanations short and clear.
+- Never switch languages unless explicitly requested.

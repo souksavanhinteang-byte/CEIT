@@ -1,4 +1,4 @@
-(async function () {
+globalThis.ceitAuthReady = (async function () {
   const form = document.querySelector('#account');
   const msg = document.querySelector('#msg');
   const login = new URL('auth.html', location.href).href;
@@ -27,9 +27,21 @@
       if (!user) return location.replace(login);
       const {data,error} = await client.from('user_roles').select('role').eq('user_id',user.id).single();
       if (error || !data) { showAuthError('Таны эрхийг шалгаж чадсангүй. Нэвтрэх хуудас руу буцна уу.'); return; }
+      const roleName = String(data.role).toLowerCase();
+      if (location.pathname.endsWith('/admin.html') && !['owner', 'admin'].includes(roleName)) {
+        return location.replace(new URL('index.html', location.href).href);
+      }
       globalThis.ceitUser = user.id;
+      globalThis.ceitRole = roleName;
+      globalThis.ceitSupabase = client;
       const role = document.querySelector('#role');
-      if (role) role.textContent = data.role;
+      if (role) role.textContent = roleName;
+      document.querySelectorAll('[data-admin-only]').forEach(element => {
+        element.hidden = !['owner', 'admin'].includes(roleName);
+      });
+      document.querySelectorAll('[data-owner-only]').forEach(element => {
+        element.hidden = roleName !== 'owner';
+      });
       const logout = document.querySelector('#logout');
       if (logout) logout.onclick = async () => {
         const result = await auth.signOut({scope:'local'});

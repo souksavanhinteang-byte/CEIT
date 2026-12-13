@@ -23,3 +23,6 @@ document.addEventListener('click', event => {
 
 renderPage = renderSchedule;
 renderPage();
+
+// Sync class statuses from Supabase once the verified session is ready.
+loadClassSessions().then(loaded => { if (loaded) renderPage(); });

@@ -23,3 +23,6 @@ function renderDashboard() {
 
 renderPage = renderDashboard;
 renderPage();
+
+// Sync class statuses from Supabase once the verified session is ready.
+loadClassSessions().then(loaded => { if (loaded) renderPage(); });
