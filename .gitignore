@@ -4,3 +4,5 @@ node_modules/
 .browser-check-edge/
 .browser-check-mpa/
 .browser-check-mpa-edge/
+
+phase2/

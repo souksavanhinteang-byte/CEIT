@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ຫ້ອງຮຽນ · CEIT Campus Planner</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body.auth-pending > :not(#auth-status) { visibility: hidden; }
+    #auth-status { display: none; position: fixed; inset: 0; z-index: 1000; place-content: center; padding: 24px; background: #f3f7fc; color: #19395c; text-align: center; }
+    body.auth-pending #auth-status, body.auth-failed #auth-status { display: grid; }
+    body.auth-failed > :not(#auth-status) { display: none; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="js/rooms.js" defer></script>
+</head>
+<body class="auth-pending" data-page="rooms">
+  <div id="auth-status" role="status" aria-live="polite">ກຳລັງກວດສອບບັນຊີ… <a href="auth.html">ເຂົ້າລະບົບ</a></div>
+  <button id="menu" type="button" class="mobile" aria-expanded="false" aria-controls="sidebar">☰ ເມນູ</button>
+  <!-- ແຖບນຳທາງ: ໃຊ້ລິ້ງ HTML ເພື່ອເປີດແຕ່ລະໜ້າ -->
+  <aside id="sidebar">
+    <div class="brand">CEIT</div>
+    <p>ຄະນະວິສະວະກຳ · ມະຫາວິທະຍາໄລແຫ່ງຊາດລາວ</p>
+    <div class="profile"><b>ນັກສຶກສາ CEIT</b><br>ປີ 3 · ກຸ່ມ A</div>
+    <nav aria-label="ເມນູຫຼັກ">
+      <a href="index.html"><span>01</span>ພາບລວມມື້ນີ້</a>
+      <a href="schedule.html"><span>02</span>ຕາຕະລາງຮຽນ</a>
+      <a href="rooms.html" class="active" aria-current="page"><span>03</span>ຫ້ອງຮຽນ</a>
+      <a href="calendar.html"><span>04</span>ປະຕິທິນຂອງຂ້ອຍ</a>
+    </nav>
+    <footer>
+      CEIT Campus Planner<br>
+      <small>ຂໍ້ມູນສາທິດໃນອຸປະກອນນີ້ເທົ່ານັ້ນ</small>
+      <p id="role" aria-live="polite"></p>
+      <button id="logout" type="button">? ???????????</button>
+      <button id="reset" type="button">↻ ຕັ້ງຂໍ້ມູນສາທິດຄືນໃໝ່</button>
+    </footer>
+  </aside>
+  <main>
+    <header class="flex justify-between items-center gap-4">
+      <h1>ຫ້ອງຮຽນ</h1>
+      <span class="badge yellow">◇ DEMO · ສາທິດ</span>
+    </header>
+    <p class="muted"><span id="date"></span> · ຂໍ້ມູນສາທິດ · ບໍ່ແມ່ນຂໍ້ມູນສົດ</p>
+    <p id="storage-notice" class="error" role="alert" hidden></p>
+    <!-- ໂຄງສ້າງໜ້າ: ແກ້ໄຂຂໍ້ຄວາມ ແລະຮູບແບບທີ່ນີ້ -->
+    <div id="content">
+      <form id="filters" class="card" novalidate>
+        <h2>ຊອກຫ້ອງທີ່ເໝາະກັບແຜນຂອງເຈົ້າ</h2>
+        <div class="filters">
+          <label for="filter-date">
+            ວັນທີ
+            <input id="filter-date" name="date" type="date" required aria-describedby="filter-err-date">
+            <span class="error" id="filter-err-date" data-error="date" aria-live="polite"></span>
+          </label>
+          <label for="filter-start">
+            ເລີ່ມ
+            <input id="filter-start" name="start" type="time" required aria-describedby="filter-err-start">
+            <span class="error" id="filter-err-start" data-error="start" aria-live="polite"></span>
+          </label>
+          <label for="filter-end">
+            ສິ້ນສຸດ
+            <input id="filter-end" name="end" type="time" required aria-describedby="filter-err-end">
+            <span class="error" id="filter-err-end" data-error="end" aria-live="polite"></span>
+          </label>
+          <label for="filter-capacity">
+            ຈຳນວນຄົນ
+            <input id="filter-capacity" name="capacity" type="number" required aria-describedby="filter-err-capacity">
+            <span class="error" id="filter-err-capacity" data-error="capacity" aria-live="polite"></span>
+          </label>
+          <button type="submit" class="primary">ຄົ້ນຫາ</button>
+        </div>
+      </form>
+      <p class="muted">ສະຖານະການໃຊ້ງານເປັນຂໍ້ມູນຈຳລອງໃນວັນທີບັນທຶກ; ບໍ່ແມ່ນການຢືນຢັນຫ້ອງວ່າງໃນອະນາຄົດ.</p>
+      <div id="room-list" class="room-grid"></div>
+      <section class="card" aria-labelledby="bookings-heading">
+        <h2 id="bookings-heading">ການຈອງສາທິດ</h2>
+        <div id="booking-list"></div>
+      </section>
+    </div>
+  </main>
+  <!-- ໜ້າຕ່າງແກ້ໄຂ: ໃຊ້ຮ່ວມກັນສຳລັບຄາບຮຽນ, ການຈອງ ແລະກິດຈະກຳ -->
+  <dialog id="modal" aria-labelledby="modal-title">
+    <header class="modal-header">
+      <h2 id="modal-title">
+        <span data-mode="class" hidden>ລາຍລະອຽດຄາບຮຽນ</span>
+        <span data-mode="book" hidden>ຈອງຫ້ອງ <span id="booking-room"></span></span>
+        <span data-mode="event" hidden>ກິດຈະກຳສ່ວນຕົວ</span>
+      </h2>
+      <button id="close" type="button" aria-label="ປິດ">✕</button>
+    </header>
+    <div id="modal-body">
+      <section data-mode="class" hidden>
+        <h3 id="class-title"></h3>
+        <p id="class-details"></p>
+        <div id="class-status"></div>
+        <div class="toolbar mt-4">
+          <button id="confirm-class" type="button">✓ ຢືນຢັນ</button>
+          <button id="cancel-class" type="button" class="danger">× ຍົກເລີກຄາບ</button>
+        </div>
+      </section>
+      <p class="muted" data-mode="book" hidden>ການຈອງບໍ່ໄດ້ປ່ຽນສະຖານະການໃຊ້ງານຈິງ.</p>
+      <form id="editor" novalidate>
+        <div id="title-field">
+          <label for="editor-title">
+            ຊື່ກິດຈະກຳ
+            <input id="editor-title" name="title" type="text" required aria-describedby="editor-err-title">
+            <span class="error" id="editor-err-title" data-error="title" aria-live="polite"></span>
+          </label>
+        </div>
+        <label for="editor-date">
+          ວັນທີ
+          <input id="editor-date" name="date" type="date" required aria-describedby="editor-err-date">
+          <span class="error" id="editor-err-date" data-error="date" aria-live="polite"></span>
+        </label>
+        <div class="time-fields">
+          <label for="editor-start">
+            ເລີ່ມ
+            <input id="editor-start" name="start" type="time" required aria-describedby="editor-err-start">
+            <span class="error" id="editor-err-start" data-error="start" aria-live="polite"></span>
+          </label>
+          <label for="editor-end">
+            ສິ້ນສຸດ
+            <input id="editor-end" name="end" type="time" required aria-describedby="editor-err-end">
+            <span class="error" id="editor-err-end" data-error="end" aria-live="polite"></span>
+          </label>
+        </div>
+        <p id="conflict" class="error" role="alert"></p>
+        <p id="warning" class="yellow rounded-xl p-3" aria-live="polite" hidden>
+          ⚠ ເວລາຊ້ອນກັບຄາບຮຽນ: <span id="warning-classes"></span> · ສາມາດບັນທຶກແຜນສ່ວນຕົວໄດ້
+        </p>
+        <footer class="modal-footer">
+          <button type="button" class="action-button" data-action="dismiss">ຍົກເລີກ</button>
+          <button class="primary action-button" type="submit">
+            <span data-mode="class" hidden>ບັນທຶກການປັບເວລາ</span>
+            <span data-mode="book event">ບັນທຶກ</span>
+          </button>
+          <button id="delete-event" type="button" class="danger" hidden>ລຶບກິດຈະກຳ</button>
+        </footer>
+      </form>
+    </div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <template id="room-template">
+    <article class="card">
+      <div class="room-name">
+        <span data-field="name"></span>
+        <small class="block text-sm mt-2" data-field="type"></small>
+      </div>
+      <p><span data-field="capacity"></span> ບ່ອນນັ່ງ · Projector · Wi-Fi</p>
+      <p class="my-3" data-field="occupancy"></p>
+      <small>ອັບເດດ: <span data-field="updated"></span></small>
+      <p class="my-3" data-field="reservation"></p>
+      <div class="room-actions">
+        <button type="button" class="primary action-button" data-field="book">ຈອງ / ເບິ່ງລາຍລະອຽດ</button>
+      </div>
+    </article>
+  </template>
+  <template id="booking-template">
+    <article class="event">
+      ◷ <span data-field="details"></span>
+      <button type="button" class="danger" data-field="cancel">ຍົກເລີກ</button>
+    </article>
+  </template>
+  <!-- ແມ່ແບບ: JavaScript ຄັດລອກແລ້ວຕື່ມຂໍ້ມູນ -->
+  <template id="empty-template">
+    <p class="empty">ບໍ່ມີລາຍການ</p>
+  </template>
+  <template id="class-template">
+    <button type="button" class="class-card">
+      <strong data-field="title"></strong>
+      <span class="status-slot" data-field="status"></span>
+      <span class="muted class-time" data-field="details"></span>
+    </button>
+  </template>
+  <template id="event-template">
+    <article class="event">
+      <b>◇ <span data-field="title"></span></b>
+      <p class="muted" data-field="details"></p>
+      <button type="button" data-field="edit">ແກ້ໄຂ</button>
+    </article>
+  </template>
+  <template id="status-confirmed">
+    <span class="badge green">✓ ຢືນຢັນແລ້ວ</span>
+  </template>
+  <template id="status-pending">
+    <span class="badge gray">◷ ລໍຖ້າຢືນຢັນ</span>
+  </template>
+  <template id="status-rescheduled">
+    <span class="badge yellow">↻ ປັບເວລາ</span>
+  </template>
+  <template id="status-cancelled">
+    <span class="badge red">× ຍົກເລີກ</span>
+  </template>
+  <template id="status-free">
+    <span class="badge green">✓ ຢືນຢັນວ່າວ່າງ</span>
+  </template>
+  <template id="status-occupied">
+    <span class="badge red">× ກຳລັງໃຊ້ງານ</span>
+  </template>
+  <template id="status-closed">
+    <span class="badge red">× ປິດຫ້ອງ</span>
+  </template>
+  <template id="status-unknown">
+    <span class="badge gray">? ບໍ່ຮູ້ສະຖານະ</span>
+  </template>
+  <template id="status-reserved">
+    <span class="badge yellow">◷ ມີການຈອງ / ຄາບຮຽນ</span>
+  </template>
+  <template id="status-unreserved">
+    <span class="badge gray">○ ບໍ່ມີການຈອງໃນເວລານີ້</span>
+  </template>
+  <!-- ຂໍ້ຄວາມແຈ້ງເຕືອນ: ແກ້ໄຂພາສາລາວໄດ້ທີ່ນີ້ -->
+  <template id="messages">
+    <span data-message="saved">✓ ບັນທຶກສຳເລັດ</span>
+    <span data-message="save-failed">⚠ ບໍ່ສາມາດບັນທຶກໃນອຸປະກອນນີ້</span>
+    <span data-message="storage-unavailable">⚠ ອ່ານຂໍ້ມູນບໍ່ໄດ້ ຫຼື localStorage ບໍ່ພ້ອມໃຊ້ງານ. ຂໍ້ມູນເກົ່າບໍ່ໄດ້ຖືກຂຽນທັບ.</span>
+    <span data-message="required">ກະລຸນາປ້ອນຂໍ້ມູນ</span>
+    <span data-message="end-time">ເວລາສິ້ນສຸດຕ້ອງຫຼັງເວລາເລີ່ມ</span>
+    <span data-message="capacity">ກະລຸນາປ້ອນຈຳນວນເຕັມທີ່ຫຼາຍກວ່າ 0</span>
+    <span data-message="conflict">⚠ ຫ້ອງນີ້ມີການຈອງ ຫຼື ຄາບຮຽນຊ້ອນເວລາ</span>
+    <span data-message="room-unavailable">× ຫ້ອງປິດ ຫຼື ກຳລັງໃຊ້ງານ; ກະລຸນາເລືອກຫ້ອງອື່ນ</span>
+    <span data-message="confirm-cancel">ຢືນຢັນຍົກເລີກຄາບຮຽນ?</span>
+    <span data-message="confirm-delete">ຢືນຢັນລຶບ / ຍົກເລີກລາຍການນີ້?</span>
+    <span data-message="confirm-reset">ຕັ້ງຂໍ້ມູນສາທິດຄືນໃໝ່? ການປ່ຽນແປງທັງໝົດຈະຖືກລຶບ.</span>
+  </template>
+
+</body>
+</html>
