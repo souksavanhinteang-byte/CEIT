@@ -2,3 +2,5 @@ node_modules/
 
 .browser-check/
 .browser-check-edge/
+.browser-check-mpa/
+.browser-check-mpa-edge/

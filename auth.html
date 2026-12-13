@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="lo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CEIT · ບັນຊີ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/auth.js" defer></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4fb;color:#18385d;font:16px/1.8 "Noto Sans Lao",sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
+main{width:min(440px,100%);background:white;border-radius:24px;overflow:hidden;box-shadow:0 14px 48px #18385d18}
+header{background:#18385d;color:white;padding:24px 30px;border-bottom:5px solid #edbb19}strong{font:700 22px sans-serif}small{display:block;color:#bdeaff}
+section{padding:24px 30px}h1{font-size:24px;margin:0}input,button{width:100%;font:inherit;padding:10px 14px;border:1px solid #b6c7db;border-radius:12px;margin:4px 0 14px}button{background:#2855ab;color:white;cursor:pointer}button:disabled{opacity:.6}a{color:#204f9a;margin-right:14px;display:inline-block;padding:6px 0}p{color:#495f79}#msg{color:#942437;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<header><strong>CEIT Campus Planner</strong><small>ຄະນະວິສະວະກຳ · ມຊ</small></header>
+<section>
+<h1 id="heading">ເຂົ້າລະບົບ</h1>
+<p id="hint">ໃຊ້ອີເມວທີ່ຄະນະຫ້ອງອະນຸຍາດ</p>
+<form id="account" hidden>
+<label>ອີເມວ<input id="email" type="email" autocomplete="email" required></label>
+<label>ລະຫັດຜ່ານ<input id="password" type="password" autocomplete="current-password" required></label>
+<button disabled>ເຂົ້າລະບົບ</button>
+</form>
+<div id="msg" role="status">ກຳລັງເຊື່ອມຕໍ່…</div>
+<nav><a href="auth.html">ເຂົ້າລະບົບ</a><a href="?register">ສະໝັກ</a><a href="?forgot">ລືມລະຫັດຜ່ານ?</a></nav>
+</section></main>
+</body></html>
