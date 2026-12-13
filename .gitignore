@@ -1,0 +1,4 @@
+node_modules/
+
+.browser-check/
+.browser-check-edge/

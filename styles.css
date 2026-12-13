@@ -1,0 +1,167 @@
+﻿:root{--navy:#19395c;--blue:#345ba5;--bg:#f3f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--navy);font:16px 'Noto Sans Lao',sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 14px;background:var(--bg);color:var(--blue)}
+button:hover{filter:brightness(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #29a8d5;outline-offset:3px}
+aside{position:fixed;inset:0 auto 0 0;width:240px;background:var(--navy);color:white;padding:26px 24px;display:flex;flex-direction:column;gap:24px}
+.brand{font-size:38px;font-weight:700}
+aside p,aside small{font-size:12px;line-height:1.9}
+.profile{background:var(--blue);border-radius:16px;padding:18px;font-size:14px}
+nav{display:grid;gap:20px}
+nav button{text-align:left;background:transparent;color:white;padding:16px 12px}
+nav button.active{background:white;color:var(--navy);font-weight:700}
+nav span{color:#29a8d5;margin-right:12px}
+footer{margin-top:auto;font-size:13px}
+footer button{margin-top:16px;font-size:12px;background:#26486c;color:white}
+main{margin-left:240px;padding:32px;max-width:1700px}
+h1{font-size:28px;font-weight:700;margin:0}
+h2{font-size:20px;font-weight:700;margin:0 0 20px}
+h3{font-weight:700;margin:0 0 12px}
+.muted,small{color:#7086a5}
+.muted{font-size:14px;margin:24px 0}
+.card{background:white;border-radius:18px;padding:24px;margin-bottom:20px}
+.hero{background:var(--blue);color:white;padding:28px;border-radius:18px;margin-bottom:20px}
+.hero h2{font-size:28px}
+.primary{background:var(--blue);color:white}
+.danger{color:#b91c1c;background:#fff0f0}
+.layout{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(280px,1fr);gap:24px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.stats strong{font-size:32px;color:var(--blue);display:block}
+.class-card{display:block;width:100%;text-align:left;background:white;border-radius:18px;padding:22px;margin-bottom:16px;color:var(--navy)}
+.class-card strong{display:block;margin-bottom:10px}
+.badge{display:inline-block;font-size:13px;border-radius:30px;padding:6px 12px}
+.green{background:#e9f8ef;color:#15803d}
+.red{background:#fdecee;color:#b91c1c}
+.yellow{background:#fff6d6;color:#886400}
+.gray{background:#edf0f5;color:#526178}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(145px,1fr));gap:12px}
+.scroll{overflow:auto}
+.week .class-card{background:var(--bg);padding:14px}
+.week h3{color:var(--blue)}
+.room-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.room-name{background:var(--bg);padding:24px;border-radius:16px;font-size:28px;font-weight:700;margin-bottom:16px}
+label{display:block;font-size:14px;margin:12px 0}
+input,select{display:block;width:100%;padding:12px;background:var(--bg);border:1px solid #dce4ee;border-radius:10px;color:var(--navy);margin-top:6px}
+.filters{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:14px;align-items:end}
+.error{color:#b91c1c;font-size:14px;display:block}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.day{min-height:115px;background:var(--bg);border-radius:10px;padding:9px;text-align:left;color:var(--navy)}
+.day.today{box-shadow:inset 0 0 0 2px var(--blue)}
+.day.selected{background:var(--blue);color:white}
+.day small{display:block;font-size:12px;margin-top:8px;color:inherit}
+.day-head{text-align:center;font-size:13px;padding:8px}
+.mini .day{min-height:40px;text-align:center;padding:6px}
+.mini .day small{display:none}
+.empty{padding:20px;color:#7086a5;text-align:center}
+.event{padding:14px 0;border-bottom:1px solid #e8eef6}
+.event button{margin-top:8px}
+#toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:white;padding:16px 24px;border-radius:12px;display:none;z-index:20}
+.mobile{display:none}
+@media(max-width:1100px){.room-grid{grid-template-columns:repeat(2,1fr)}
+.layout{grid-template-columns:1fr}
+.filters{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:700px){aside{display:none;z-index:10;top:55px;width:240px}
+aside.open{display:flex}
+.mobile{display:block;margin:12px}
+main{margin:0;padding:16px}
+h1{font-size:23px}
+.stats{gap:8px}
+.stats .card{padding:12px;font-size:12px}
+.room-grid{grid-template-columns:1fr}
+.card{padding:16px}
+.day{min-height:85px;padding:5px}
+.day small{font-size:10px}
+.badge{font-size:12px}
+header{flex-wrap:wrap}
+}
+
+
+/* Shared room and form controls. Explicit CSS also works when CDN is unavailable. */
+.action-button, .modal-footer button, [data-action^="cancelbooking:"], [data-action^="cancelclass:"] {
+  min-height:48px;padding:12px 24px;display:inline-flex;align-items:center;
+  justify-content:center;border-radius:12px;font-size:16px;font-weight:500;
+  line-height:1.5;white-space:normal;overflow-wrap:anywhere;text-align:center;
+}
+
+.action-button:hover:not(:disabled),.modal-footer button:hover:not(:disabled){background:#e3ebf7;filter:none}
+
+.action-button.primary:hover:not(:disabled){background:#294b8b}
+
+button:disabled{background:#e2e8f0;color:#64748b;cursor:not-allowed;filter:none;opacity:.7}
+
+button:focus-visible{outline:3px solid #29a8d5;outline-offset:3px}
+
+.room-grid>.card{display:flex;flex-direction:column;min-width:0}
+
+.room-actions{margin-top:auto;padding-top:20px}
+
+.room-actions .action-button{width:100%}
+
+body.modal-open{overflow:hidden}
+
+html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
+
+#modal{border:0;border-radius:20px;padding:40px;width:min(800px,calc(100vw - 32px));max-width:none;max-height:90vh;max-height:90dvh;margin:auto;color:var(--navy);overflow:hidden}
+
+dialog[open]{display:flex;flex-direction:column;gap:24px}
+
+dialog::backdrop{background:rgb(16 46 80 / 60%)}
+
+.modal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0}
+
+#modal-title{font-size:24px;font-weight:700;line-height:1.6;margin:0;overflow-wrap:anywhere}
+
+#close{display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;padding:0}
+
+#modal-body{overflow-y:auto;min-height:0;padding:8px;overscroll-behavior:contain}
+
+#modal-body>.toolbar{margin-top:20px;margin-bottom:28px}
+
+#editor{display:grid;gap:20px}
+
+#editor label{font-size:16px;line-height:1.6;margin:0;min-width:0}
+
+#editor input{font-size:16px;line-height:1.5;min-height:48px;height:auto;padding:12px 16px;margin-top:8px;min-width:0;max-width:100%}
+
+.time-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+
+#editor .error{line-height:1.7;overflow-wrap:anywhere}
+
+#editor .error:empty{display:none}
+
+#editor .error:not(:empty){margin-top:8px}
+
+.modal-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:12px;border-top:1px solid #dce4ee;padding-top:24px;margin-top:4px}
+
+.modal-footer .danger{margin-left:auto}
+
+@media(max-width:700px){
+  #modal{width:calc(100vw - 24px);padding:24px}
+
+  dialog[open]{gap:20px}
+
+  .time-fields{grid-template-columns:1fr}
+
+  .modal-footer{flex-direction:column}
+
+  .modal-footer button{width:100%}
+
+  .modal-footer .danger{order:0;margin:0}
+
+}
+
+
+/* Keep native date inputs from stretching narrow grid columns. */
+.filters{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+.filters label,.filters input,.layout>section{min-width:0}
+.filters input{max-width:100%}
+#modal-body{flex:1 1 auto;overflow-wrap:anywhere}
+#editor input[aria-invalid="true"]{border-color:#b91c1c}
+#editor input:focus-visible{outline-offset:1px}
+#close:hover{background:#dce7f5}
+@media(max-width:1100px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.filters{grid-template-columns:1fr}}
