@@ -1,5 +1,5 @@
 // ອ່ານພຽງຈຳນວນ row; RLS ຂອງ Supabase ຍັງເປັນຕົວກຳນົດຂໍ້ມູນທີ່ເຫັນ.
-async function loadAdminSummary() {
+async function loadAdminSummary(topics) {
   await ceitAuthReady;
   if (!['owner', 'admin'].includes(globalThis.ceitRole) || !globalThis.ceitSupabase) return;
   const tables = [
@@ -7,7 +7,8 @@ async function loadAdminSummary() {
     ['subjects', 'subjects'],
     ['rooms', 'rooms'],
     ['pendingBookings', 'bookings', query => query.eq('status', 'pending')]
-  ];
+  ].filter(([, table]) => !topics || (table === 'subjects' ? topics.has('classes') :
+    table !== 'profiles' && topics.has('rooms')));
   const results = await Promise.all(tables.map(async ([key, table, filter]) => {
     let query = ceitSupabase.from(table).select('*', { count: 'exact', head: true });
     if (filter) query = filter(query);
@@ -27,6 +28,7 @@ async function loadAdminSummary() {
   document.querySelector('#admin-message').textContent = failed
     ? 'ບາງສະຖິຕິໂຫຼດບໍ່ໄດ້. ກວດ RLS policies ແລະຕາຕະລາງ Supabase.'
     : 'ສະຖິຕິອັບເດດຈາກຂໍ້ມູນທີ່ບັນຊີນີ້ມີສິດເຫັນ.';
+  return !failed;
 }
 
 let memberRows = [];

@@ -10,17 +10,14 @@ function loadDatabase() {
     const stored = localStorage.getItem(KEY);
     if (stored !== null) {
       const database = JSON.parse(stored);
-      const valid = database && ['rooms', 'classes', 'events', 'bookings', 'changes']
+      const valid = database && ['classes', 'events', 'changes']
         .every(key => Array.isArray(database[key]));
       if (!valid) throw new Error('Invalid saved data');
-      // ອັບສະເພາະຄາບຮຽນເກົ່າ; ຮັກສາ event ແລະ booking ທີ່ຜູ້ໃຊ້ມີ.
+      delete database.rooms;
+      delete database.bookings;
       if (database.classScheduleVersion !== classScheduleVersion) {
         database.classes = semesterClasses();
         database.classScheduleVersion = classScheduleVersion;
-        const roomIds = new Set(database.rooms.map(room => room.id));
-        ['A204', 'A213', 'A301', 'A304', 'A308'].forEach(id => {
-          if (!roomIds.has(id)) database.rooms.push({ id, capacity: 30, type: 'CLASSROOM', occupancy: 'unknown', updated: new Date().toISOString() });
-        });
         localStorage.setItem(KEY, JSON.stringify(database));
       }
       return database;

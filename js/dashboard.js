@@ -1,7 +1,7 @@
 // ໜ້າຫຼັກສະແດງຂໍ້ມູນຈາກ store ດຽວກັບໜ້າອື່ນ.
 function renderDashboard() {
   const lessons = classesOn(today);
-  const upcoming = db.events.filter(item => item.date >= today)
+  const upcoming = personalEvents.filter(item => item.date >= today)
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   $('#active-count').textContent = lessons.filter(item => item.status !== 'cancelled').length;
   $('#pending-count').textContent = lessons.filter(item => item.status === 'pending').length;
@@ -26,3 +26,5 @@ renderPage();
 
 // Sync class statuses from Supabase once the verified session is ready.
 loadClassSessions().then(loaded => { if (loaded) renderPage(); });
+
+refreshPersonalEvents();

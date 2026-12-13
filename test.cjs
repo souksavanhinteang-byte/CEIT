@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const pages = ['index', 'schedule', 'rooms', 'calendar'];
 const decode = text => text.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
-const TEST_NOW = new Date('2026-10-05T12:00:00'); // ວັນຈັນທີ່ຢູ່ໃນພາກຮຽນ.
+const TEST_NOW = new Date('2026-10-05T12:00:00+07:00'); // ວັນຈັນທີ່ຢູ່ໃນພາກຮຽນ.
 
 class FixedDate extends Date {
   constructor(...args) { super(...(args.length ? args : [TEST_NOW])); }
@@ -52,6 +52,9 @@ class Element {
   get isConnected() { return this.tagName === 'document' || Boolean(this.parent?.isConnected); }
   get elements() { return { namedItem: name => this.querySelector(`[name="${name}"]`) }; }
   append(...nodes) { nodes.forEach(node => { node.parent = this; this.children.push(node); }); }
+  remove() {
+    if (this.parent) this.parent.replaceChildren(...this.parent.children.filter(child => child !== this));
+  }
   replaceChildren(...nodes) {
     this.children.forEach(node => { node.parent = null; });
     this.children = [];
@@ -112,6 +115,8 @@ class Element {
     return matches;
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  createElement(tag) { return new Element(tag); }
+  get childElementCount() { return this.children.length; }
   getElementById(id) { return this.querySelector('#' + id); }
   closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector) || null; }
   addEventListener(type, callback) { (this.listeners[type] ||= []).push(callback); }
@@ -157,11 +162,11 @@ function parseHTML(html) {
   return document;
 }
 
-function loadPage(page, storage = new Map(), search = '') {
+function loadPage(page, storage = new Map(), search = '', client = null, role = 'user') {
   const document = parseHTML(read(page + '.html'));
   const context = vm.createContext({
     document, window: new Element('window'), console, Date: FixedDate, URLSearchParams, location: { search },
-    ceitAuthReady: Promise.resolve(), ceitRole: 'user', ceitSupabase: null,
+    ceitAuthReady: Promise.resolve(), ceitRole: role, ceitSupabase: client, ceitUser: 'me',
     setTimeout: () => 0, clearTimeout() {}, confirm: () => true,
     crypto: require('node:crypto').webcrypto,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
@@ -222,6 +227,37 @@ for (const page of pages) {
   assert.equal(app.query('#menu').getAttribute('aria-expanded'), 'false');
 }
 
+async function main() {
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const rows = [{id:'private',user_id:'another',title:'Private',starts_at:'2026-10-05T17:15:00Z',ends_at:'2026-10-05T18:00:00Z'}];
+let offline = false;
+const client = {
+  from(table) {
+    if (table !== 'personal_events') return { select: () => ({data:table==='schedules'?[{id:'thu',weekday:4,starts:'08:00:00',ends:'09:40:00'}]:[]}) };
+    const filters = {};
+    let operation, payload;
+    return {
+      select(){return this}, order(){return this},
+      eq(key,value){filters[key]=value; return this},
+      insert(value){operation='insert';payload=value;return this},
+      update(value){operation='update';payload=value;return this},
+      delete(){operation='delete';return this},
+      range(start,end){
+        return {data:rows.filter(row=>row.user_id===filters.user_id).slice(start,end+1)};
+      },
+      single(){
+        if(offline) return {error:Error('offline')};
+        let data = rows.find(row=>row.id===filters.id && row.user_id===filters.user_id);
+        if(operation==='insert') {
+          data={...payload,id:'cloud'};
+          rows.push(data);
+        } else if(data && operation==='update') Object.assign(data,payload);
+        else if(data && operation==='delete') rows.splice(rows.indexOf(data),1);
+        return {data,error:data?null:Error('missing')};
+      }
+    };
+  }
+};
 const storage = new Map();
 let app = loadPage('index', storage);
 assert.equal(app.run('today'), '2026-10-05');
@@ -234,9 +270,6 @@ assert.equal(app.run("classesOn(add(today,2))[0].room"), null, 'Wednesday activi
 assert.equal(app.run("classesOn(add(today,5)).length"), 0, 'Saturday stays free');
 assert.equal(app.run('db.classes.length'), app.run('semesterClasses().length'), 'Classes repeat throughout semester dates');
 assert.ok(app.run("db.classes.every(item => item.date >= semester.start && item.date <= semester.end)"));
-for (const room of ['A204', 'A213', 'A301', 'A304', 'A308']) {
-  assert.ok(app.run(`db.rooms.some(item => item.id === '${room}')`), `Room ${room} exists`);
-}
 assert.equal(app.run("overlap({date:today,start:'09:00',end:'10:00'},{date:today,start:'10:00',end:'11:00'})"), false);
 assert.equal(app.run("overlap({date:today,start:'09:00',end:'10:01'},{date:today,start:'10:00',end:'11:00'})"), true);
 assert.equal(app.run("overlap({date:today,start:'09:00',end:'11:00'},{date:add(today,1),start:'10:00',end:'11:00'})"), false);
@@ -250,7 +283,9 @@ assert.match(read('js/class-sessions.js'), /Asia\/Vientiane/);
 for (const status of ['pending', 'confirmed', 'cancelled']) {
   assert.ok(read('js/class-sessions.js').includes(status), `Supports ${status} status`);
 }
-app = loadPage('calendar', storage, '?date=' + app.run('add(today,3)'));
+app = loadPage('calendar', storage, '?date=' + app.run('add(today,3)'), client);
+await settle();
+assert.equal(app.run('personalEvents.length'),0);
 
 // ກິດຈະກຳສ່ວນຕົວ: ເພີ່ມ, ແກ້ໄຂ, ເຕືອນເວລາຊ້ອນ ແລະລຶບ.
 const classSnapshot = app.run('JSON.stringify(db.classes)');
@@ -269,49 +304,160 @@ assert.ok(app.query('#editor-err-end').textContent.length > 0);
 app.fill('#editor', { title: '<img src=x onerror=alert(1)>', date: app.run('add(today,3)'), start: '08:30', end: '09:00' });
 assert.equal(app.query('#warning').hidden, false);
 app.submit('#editor');
-const eventId = app.run('db.events.at(-1).id');
+await settle();
+assert.equal(rows.at(-1).starts_at,'2026-10-08T08:30:00+07:00');
+assert.equal(rows.at(-1).user_id,'me');
+const eventId = app.run('personalEvents.at(-1).id');
 assert.equal(app.query('#selected-events').querySelector('img'), null, 'Titles render as text');
 app.click(`[data-action="event:${eventId}"]`);
 app.fill('#editor', { title: 'Edited personal event' });
+offline = true;
+app.submit('#editor');
+await settle();
+assert.ok(app.query('#modal').open);
+assert.ok(app.query('#editor-err-title').textContent);
+assert.notEqual(rows.at(-1).title,'Edited personal event');
+offline = false;
 app.submit('#editor');
 assert.equal(app.run('JSON.stringify(db.classes)'), classSnapshot);
-assert.equal(JSON.parse(storage.get('ceit-planner-v1')).events.at(-1).title, 'Edited personal event');
-app = loadPage('index', storage);
+await settle();
+assert.equal(rows.at(-1).title,'Edited personal event');
+assert.deepEqual(JSON.parse(storage.get('ceit-planner-v1')).events,[]);
+app = loadPage('index', new Map(), '', client);
+await settle();
 assert.ok(app.query('#upcoming-events').textContent.includes('Edited personal event'));
 app.click(`[data-action="event:${eventId}"]`);
 app.click('#delete-event');
-assert.equal(app.run(`db.events.some(item => item.id === '${eventId}')`), false);
+await settle();
+assert.deepEqual(rows.map(row=>row.id),['private']);
+const other = await app.run("readPersonalEvents(ceitSupabase,'another')");
+assert.equal(other[0].date,'2026-10-06');
+assert.equal(other[0].start,'00:15');
+await assert.rejects(app.run("writePersonalEvent(ceitSupabase,'me','private')"));
+await assert.rejects(app.run("readPersonalEvents(ceitSupabase,null)"));
+assert.equal(rows.length,1);
+assert.equal(app.run(`personalEvents.some(item => item.id === '${eventId}')`), false);
 
 // ການຈອງ: ກວດຫ້ອງປິດ, occupancy ແລະເວລາຊ້ອນ.
-app = loadPage('rooms', storage);
-app.fill('#filters', { capacity: '0' });
-app.submit('#filters');
-assert.equal(app.query('#filter-capacity').getAttribute('aria-invalid'), 'true');
-app.fill('#filters', { date: initialDate, start: '18:00', end: '19:00', capacity: '50' });
-app.submit('#filters');
-assert.equal(app.query('#room-list').querySelectorAll('.card').length, 2);
-app.click('[data-action="book:CEIT 206"]');
-app.fill('#editor', { title: 'Test booking' });
-app.submit('#editor');
-const bookingId = app.run('db.bookings.at(-1).id');
-assert.equal(app.run("conflicts({room:'CEIT 206',date:today,start:'18:30',end:'19:30'}).length"), 1);
-app.click('[data-action="book:CEIT 206"]');
-app.fill('#editor', { title: 'Overlap', start: '18:30', end: '19:30' });
-app.submit('#editor');
-assert.ok(app.query('#conflict').textContent.includes('ຊ້ອນເວລາ'));
-app.click('#close');
-app.click('[data-action="book:CEIT 205"]');
-app.fill('#editor', { title: 'Closed', date: app.run('add(today,2)') });
-app.submit('#editor');
-assert.ok(app.query('#conflict').textContent.includes('ຫ້ອງປິດ'));
-app.click('#close');
-assert.equal(app.run("bookingIssue({room:'CEIT 202',date:today,start:'18:00',end:'19:00'})"), 'room-unavailable');
-assert.equal(app.run("bookingIssue({room:'CEIT 202',date:add(today,1),start:'18:00',end:'19:00'})"), null);
-assert.equal(app.run("bookingIssue({room:'A308',date:add(today,1),start:'13:30',end:'14:00'},null,false)"), 'conflict', 'Pending class blocks rescheduling');
-assert.equal(app.run("occupancyState(db.rooms[0],add(today,1))"), 'unknown');
-app.click(`[data-action="cancelbooking:${bookingId}"]`);
-assert.equal(app.run("conflicts({room:'CEIT 206',date:today,start:'18:30',end:'19:30'}).length"), 0);
-
+async function testRooms() {
+  const tables = {
+    rooms: [{code:'A204',status:'free'}, {code:'A301',status:'closed'}, {code:'A308',status:'occupied'}],
+    bookings: [], subjects:[{id:'ma',name:'Math'}], class_sessions:[],
+    schedules:[{id:'s',weekday:1,subject_id:'ma',starts:'08:00:00',ends:'09:40:00',room:'A204'}]
+  };
+  let offline = false, race = false, bookingQueries = 0;
+  const calls = [];
+  const mock = {
+    from(table) {
+      if (table === 'bookings') bookingQueries++;
+      assert.ok(Object.hasOwn(tables,table),table);
+      const filters = [];
+      let insert, update, single = false;
+      return {
+        select(){return this}, order(){return this}, range(){return this},
+        eq(key,value){filters.push(row=>row[key]===value);return this},
+        insert(row){insert=row;return this}, update(row){update=row;return this},
+        single(){single=true;return this},
+        then(resolve,reject) {
+          try {
+            let rows=tables[table].filter(row=>filters.every(fn=>fn(row)));
+            if(insert){
+              if(race) return resolve({error:{code:'23P01'}});
+              const row={status:'pending',...insert,id:'new',user_id:'me'};
+              tables[table].push(row);
+              rows=[row];
+            }
+            if(update) rows.forEach(row=>Object.assign(row,update));
+            if(single && rows.length!==1) return resolve({error:{code:'missing'}});
+            resolve({data:structuredClone(single?rows[0]:rows),error:null});
+          } catch(error){reject(error)}
+        }
+      };
+    },
+    async rpc(name,{p_from,p_to}) {
+      calls.push([name,p_from,p_to]);
+      if(offline) return {error:{code:'offline'}};
+      const data=tables.bookings.filter(b=>['pending','approved'].includes(b.status) &&
+        Date.parse(b.starts_at)<Date.parse(p_to) && Date.parse(p_from)<Date.parse(b.ends_at))
+        .map(({room,starts_at,ends_at})=>({room,starts_at,ends_at}));
+      return {data,error:null};
+    }
+  };
+  const submit="submitBooking({date:today,start:'10:30',end:'11:30',title:'Test'},'A204')";
+  tables.bookings.push({room:'A204',id:'legacy',user_id:'me',purpose:'private',status:'pending',
+    starts_at:initialDate+'T10:30:00+07:00',ends_at:initialDate+'T11:30:00+07:00'});
+  const student=loadPage('rooms',new Map(),'',mock,'user');
+  await settle();
+  assert.equal(student.query('#room-list').children.length,3);
+  assert.ok(student.query('#filters'));
+  for(const selector of ['#modal','#editor','#booking-list','[data-field="book"]']) {
+    assert.equal(student.query(selector),null,selector);
+  }
+  await student.run("roomFilter={date:today,start:'10:30',end:'11:30',availability:'available'};roomAction()");
+  assert.equal(student.query('#room-list').children.length,1);
+  await student.run(submit);
+  await student.run("refreshRoomDisplay(new Set(['rooms']))");
+  assert.equal(bookingQueries,0,'Students never read or write booking rows');
+  assert.equal(tables.bookings.length,1);
+  tables.bookings.length=0;
+  const page=loadPage('rooms',new Map(),'',mock,'admin');
+  const {query,run}=page;
+  await new Promise(resolve=>setImmediate(resolve));
+  const list=query('#room-list');
+  const notice=query('#room-message');
+  assert.equal(notice.textContent,'');
+  assert.equal(list.children.length,3);
+  assert.equal(run("roomLabels.occupied !== roomLabels.free"),true);
+  page.fill('#filters',{start:'11:00',end:'10:00'});
+  query('#filters').onsubmit({target:query('#filters'),preventDefault(){}});
+  assert.equal(query('#filter-end').getAttribute('aria-invalid'),'true');
+  const book=code=>query('[data-action="book:'+code+'"]');
+  assert.ok(book('A301').disabled);
+  const slot=(start,end,room='A204')=>({room,starts_at:initialDate+'T'+start+':00+07:00',ends_at:initialDate+'T'+end+':00+07:00'});
+  const check=value=>run('checkSlot('+JSON.stringify(value)+')');
+  const blocked=e=>Boolean(e.notice);
+  await assert.rejects(check(slot('10:00','11:00','A301')),blocked);
+  await assert.rejects(check(slot('08:30','09:00')),blocked);
+  const other={...slot('10:00','11:00'),id:'other',user_id:'other',status:'pending',purpose:'private'};
+  tables.bookings.push(other);
+  await run("roomFilter={date:today,start:'10:30',end:'11:30',availability:'all'};roomAction()");
+  assert.ok(book('A204').disabled);
+  assert.ok(!query('#booking-list').textContent.includes('private'));
+  await run("roomFilter.availability='available';roomAction()");
+  assert.equal(book('A204'),null);
+  await assert.rejects(check(slot('10:30','11:30')),blocked);
+  await check(slot('11:00','11:40'));
+  await check(other);
+  other.status='approved';
+  await assert.rejects(check(slot('10:30','11:30')),blocked);
+  other.status='rejected';
+  await run('roomAction()');
+  assert.equal(book('A204').disabled,false);
+  race=true;
+  await run(submit);
+  assert.match(notice.textContent,/ຖືກຈອງ/);
+  race=false;
+  await run(submit);
+  assert.equal(tables.bookings.at(-1).status,'approved');
+  assert.match(query('#booking-list').textContent,/ຈອງພາຍໃນຫ້ອງ/);
+  assert.equal(book('A204'),null);
+  await query('#booking-list').querySelector('button').onclick();
+  assert.equal(tables.bookings.at(-1).status,'cancelled');
+  assert.ok(book('A204'));
+  tables.bookings.length=0;
+  const owner=loadPage('rooms',new Map(),'',mock,'owner');
+  await settle();
+  await owner.run(submit);
+  assert.equal(tables.bookings[0].status,'approved');
+  await owner.query('#booking-list').querySelector('button').onclick();
+  assert.equal(tables.bookings[0].status,'cancelled');
+  offline=true;
+  await run('roomAction()');
+  assert.ok(notice.textContent);
+  assert.equal(book('A204'),null);
+  assert.ok(calls.length && calls.every(([name])=>name==='busy_room_slots'));
+  assert.ok(calls.some(([,a,b])=>Date.parse(a)===Date.parse(other.starts_at)+1800000 && Date.parse(b)===Date.parse(other.ends_at)+1800000));
+}
 app = loadPage('schedule', storage);
 assert.equal(app.query('#week-days').children.length, 7);
 app.click('[data-action="week:7"]');
@@ -336,7 +482,7 @@ assert.equal(storage.get('ceit-planner-v1'), beforeReset);
 app.context.confirm = () => true;
 app.click('#reset');
 assert.equal(app.run('db.changes.length'), 0);
-assert.equal(app.run('db.events.length'), 2);
+assert.equal(app.run('personalEvents.length'), 0);
 
 // ຂໍ້ມູນເກົ່າຕ້ອງຄົງຢູ່ ເຖິງແມ່ນອ່ານ JSON ບໍ່ໄດ້.
 const badStorage = new Map([['ceit-planner-v1', '{broken data']]);
@@ -347,19 +493,28 @@ assert.equal(broken.query('#storage-notice').hidden, false);
 const badSchemaStorage = new Map([['ceit-planner-v1', '{"rooms":[]}']]);
 loadPage('rooms', badSchemaStorage).run('save()');
 assert.equal(badSchemaStorage.get('ceit-planner-v1'), '{"rooms":[]}');
-const legacyStorage = new Map([['ceit-planner-v1', beforeReset]]);
+const legacyStorage = new Map([['ceit-planner-v1', JSON.stringify({...JSON.parse(beforeReset),events:[{id:'legacy1'},{id:'legacy2'}],classScheduleVersion:'old',rooms:[{}],bookings:[{}]})]]);
 pages.forEach(page => loadPage(page, legacyStorage));
 const migrated = JSON.parse(legacyStorage.get('ceit-planner-v1'));
 assert.equal(migrated.classScheduleVersion, 'ceit-y2-s2-sem1-2026-2027-v1');
 assert.equal(migrated.classes.length, app.run('semesterClasses().length'));
 assert.equal(migrated.events.length, 2, 'Migration preserves personal events');
-assert.equal(migrated.bookings.length, 1, 'Migration preserves room bookings');
-assert.ok(migrated.rooms.some(room => room.id === 'A304'), 'Migration adds timetable rooms');
-const backPage = loadPage('index', legacyStorage);
+assert.equal('bookings' in migrated,false);
+assert.equal('rooms' in migrated,false);
+const backPage = loadPage('index', legacyStorage, '', client);
+await settle();
+assert.equal(backPage.run('personalEvents.length'),0);
+backPage.click('#reset');
+assert.equal(JSON.parse(legacyStorage.get('ceit-planner-v1')).events.length,2);
+assert.equal(rows.length,1,'No automatic import');
 const updatedData = JSON.parse(legacyStorage.get('ceit-planner-v1'));
 updatedData.events.push({ id: 'from-other-page', title: 'Persisted elsewhere', date: initialDate, start: '22:00', end: '23:00' });
 legacyStorage.set('ceit-planner-v1', JSON.stringify(updatedData));
+rows.push({...rows[0],id:'remote',user_id:'me'});
 backPage.context.window.dispatch('pageshow', { persisted: true });
+await settle();
+assert.equal(backPage.run('personalEvents.length'),1);
+assert.equal(backPage.run('personalEvents[0].id'),'remote');
 assert.equal(backPage.run("db.events.at(-1).id"), 'from-other-page', 'Back navigation refreshes data');
 assert.match(read('css/styles.css'), /@media\s*\(max-width:\s*700px\)/);
 assert.ok(read('css/styles.css').includes('800px'));
@@ -370,5 +525,23 @@ for (const selector of read('css/styles.css').split('\n').filter(line => line.tr
 assert.ok(read('css/styles.css').includes('dialog::backdrop'));
 assert.ok(read('css/styles.css').includes('button:focus-visible'));
 
-console.log('PASS: JS syntax; four HTML pages, templates and renders; navigation/paths; mobile menu; validation; timetable, activity and read-only class views; booking conflicts/cancellation; personal CRUD/warnings; cross-page persistence; reset; existing-data protection.');
+const adminHtml = read('admin.html');
+const adminIds = new Set([...adminHtml.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id));
+const adminFragments = [...adminHtml.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
+adminFragments.forEach(id => assert.ok(adminIds.has(id), `Admin fragment #${id} has a target`));
+assert.match(adminHtml, /<section id="member-management"[^>]*>[\s\S]*?<h2 id="members-heading">ຈັດການສະມາຊິກ/);
+assert.match(adminHtml, /<h3 id="roles" data-owner-only hidden>ຈັດການສິດສະມາຊິກ<\/h3>/);
+assert.doesNotMatch(adminHtml, /href="#subjects"|href="#members"|href="#management-heading"|ຈັດການວິຊາຮຽນ/);
+assert.doesNotMatch(adminHtml, /ສ່ວນຈັດການຈະເພີ່ມໃນໄລຍະຕໍ່ໄປ/);
+for (const page of pages.concat('rooms')) {
+  const html = read(`${page}.html`);
+  assert.doesNotMatch(html, /data-mode="class"|id="class-title"|id="confirm-class"|id="cancel-class"|id="class-status"/);
+}
+assert.doesNotMatch(read('js/app.js'), /cancelclass|setClassStatus|rescheduleClass|bookingIssue/);
+
+await testRooms();
+console.log('PASS: mocked Supabase and busy_room_slots; JS syntax; four HTML pages, templates and renders; navigation/paths; mobile menu; validation; timetable, activity and read-only class views; booking conflicts/cancellation; personal CRUD/warnings; cross-page persistence; reset; existing-data protection.');
 console.log('DOM harness only: actual browser layout, console, fonts, Tab/Escape behavior and 1440/768/390px visual checks still require a browser.');
+
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

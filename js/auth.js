@@ -46,12 +46,22 @@ globalThis.ceitAuthReady = (async function () {
       if (logout) logout.onclick = async () => {
         const result = await auth.signOut({scope:'local'});
         if (result.error) alert('ອອກຈາກລະບົບບໍ່ສຳເລັດ');
-        else location.replace(login);
+        else { globalThis.ceitSync?.stop(); location.replace(login); }
       };
       auth.onAuthStateChange((event,session) => {
-        if (event !== 'INITIAL_SESSION' && session?.user.id !== user.id) location.replace(login);
+        if (event !== 'INITIAL_SESSION' && session?.user.id !== user.id) {
+          globalThis.ceitSync?.stop();
+          location.replace(login);
+        }
       });
-      window.addEventListener('pageshow', e => { if(e.persisted) location.reload(); });
+      window.addEventListener('pageshow', async e => {
+        if (!e.persisted) return;
+        const { data } = await auth.getSession();
+        if (data.session?.user.id !== user.id) {
+          globalThis.ceitSync?.stop();
+          location.replace(login);
+        }
+      });
       clearTimeout(authTimer);
       document.body.classList.remove('auth-pending', 'auth-failed');
       return;

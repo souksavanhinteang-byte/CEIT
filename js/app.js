@@ -3,7 +3,7 @@ const $ = selector => document.querySelector(selector);
 const fieldIn = (element, name) => element.querySelector(`[data-field="${name}"]`);
 let renderPage = () => {};
 let selectedDate = today;
-let roomFilter = { date: today, start: '16:00', end: '17:00', capacity: 20 };
+let roomFilter = { date: today, start: '16:00', end: '17:00', availability: 'all' };
 
 function cloneTemplate(id) {
   return document.getElementById(id).content.firstElementChild.cloneNode(true);
@@ -71,7 +71,7 @@ function renderCalendar(month, mini = false) {
     const lessons = classesOn(date);
     fieldIn(day, 'count').textContent = lessons.length;
     fieldIn(day, 'classes').hidden = !lessons.length;
-    fieldIn(day, 'personal').hidden = !db.events.some(event => event.date === date);
+    fieldIn(day, 'personal').hidden = !personalEvents.some(event => event.date === date);
     container.append(day);
   }
 }
@@ -109,9 +109,6 @@ function validate(form) {
     if (!values[name]) error(name, 'required');
   }
   if (values.start && values.end && values.end <= values.start) error('end', 'end-time');
-  if ('capacity' in values && (!Number.isInteger(Number(values.capacity)) || Number(values.capacity) < 1)) {
-    error('capacity', 'capacity');
-  }
   if (!valid) form.querySelector('[aria-invalid="true"]')?.focus();
   return valid ? values : null;
 }
@@ -124,12 +121,10 @@ let editorId;
 let editorItem;
 
 function editor(type, id) {
+  if (type === 'book' && !globalThis.canBookRooms?.()) return;
   editorType = type;
   editorId = id;
-  const existing = type === 'class'
-    ? db.classes.find(item => item.id === id)
-    : db.events.find(item => item.id === id);
-  if (type === 'class' && !existing) return;
+  const existing = type === 'event' ? personalEvents.find(item => item.id === id) : null;
   editorItem = type === 'book'
     ? { ...roomFilter, title: '', room: id }
     : existing || { title: '', date: selectedDate, start: '17:00', end: '18:00' };
@@ -138,21 +133,12 @@ function editor(type, id) {
   $('#modal').querySelectorAll('[data-mode]').forEach(element => {
     element.hidden = !element.dataset.mode.split(' ').includes(type);
   });
-  $('#title-field').hidden = type === 'class';
-  form.elements.namedItem('title').disabled = type === 'class';
   for (const name of ['title', 'date', 'start', 'end']) {
     form.elements.namedItem(name).value = editorItem[name];
   }
   $('#delete-event').hidden = type !== 'event' || !existing;
   $('#delete-event').dataset.action = 'delete:' + id;
   $('#booking-room').textContent = type === 'book' ? id : '';
-  if (type === 'class') {
-    $('#class-title').textContent = editorItem.title;
-    $('#class-details').textContent = `${editorItem.room} · ${editorItem.teacher}`;
-    $('#class-status').replaceChildren(statusBadge(editorItem.status));
-    $('#confirm-class').dataset.action = 'confirm:' + id;
-    $('#cancel-class').dataset.action = 'cancelclass:' + id;
-  }
   updatePersonalWarning();
   modalTrigger = document.activeElement;
   modalTriggerAction = modalTrigger?.dataset?.action;
@@ -174,19 +160,8 @@ $('#editor').addEventListener('submit', event => {
   event.preventDefault();
   const values = validate(event.target);
   if (!values) return;
-  if (editorType === 'book' || editorType === 'class') {
-    values.room = editorItem.room;
-    const issue = bookingIssue(values, editorType === 'class' ? editorId : null, editorType === 'book');
-    if (issue) {
-      $('#conflict').textContent = message(issue);
-      return;
-    }
-  }
-  if (editorType === 'class') rescheduleClass(editorItem, values);
-  else if (editorType === 'book') db.bookings.push({ ...values, id: crypto.randomUUID() });
-  else savePersonalEvent(editorId, values);
-  save();
-  $('#modal').close();
+  if (editorType === 'book') return submitBooking(values, editorItem.room);
+  commitPersonalEvent(editorId, values);
 });
 
 $('#modal').addEventListener('close', () => {
@@ -215,20 +190,12 @@ $('#modal').addEventListener('keydown', event => {
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
-  const [action, id] = button.dataset.action.split(':');
+  const [action, ...parts] = button.dataset.action.split(':');
+  const id = parts.join(':');
   if (action === 'dismiss') $('#modal').close();
-  if (['class', 'event', 'book'].includes(action)) editor(action, id);
-  if (action === 'confirm' || action === 'cancelclass') {
-    if (action === 'cancelclass' && !confirm(message('confirm-cancel'))) return;
-    const status = action === 'confirm' ? 'confirmed' : 'cancelled';
-    setClassStatus(id, status, statusBadge(status).textContent);
-    save();
-    $('#modal').close();
-  }
-  if (['delete', 'cancelbooking'].includes(action) && confirm(message('confirm-delete'))) {
-    removeItem(action === 'delete' ? 'events' : 'bookings', id);
-    save();
-    if ($('#modal').open) $('#modal').close();
+  if (['event', 'book'].includes(action)) editor(action, id);
+  if (action === 'delete' && confirm(message('confirm-delete'))) {
+    commitPersonalEvent(id);
   }
 });
 
@@ -238,16 +205,16 @@ $('#menu').addEventListener('click', () => {
   $('#menu').setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('#sidebar').classList.contains('open') && !$('#modal').open) {
+  if (event.key === 'Escape' && $('#sidebar').classList.contains('open') && !$('#modal')?.open) {
     $('#sidebar').classList.remove('open');
     $('#menu').setAttribute('aria-expanded', 'false');
     $('#menu').focus();
   }
 });
-$('#reset').addEventListener('click', () => {
+$('#reset')?.addEventListener('click', () => {
   if (!confirm(message('confirm-reset'))) return;
-  db = seed();
-  preserveStoredData = false;
+  db = { ...seed(), events: db.events };
+
   save();
 });
 
@@ -261,6 +228,7 @@ showStorageNotice();
 // ເມື່ອກົດ Back ແລ້ວ browser ນຳໜ້າເກົ່າກັບມາ ໃຫ້ອ່ານ store ໃໝ່.
 window.addEventListener('pageshow', event => {
   if (!event.persisted) return;
+  if (globalThis.ceitSync) return;
   db = loadDatabase();
   showStorageNotice();
   renderPage();

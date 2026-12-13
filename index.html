@@ -15,8 +15,10 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/auth.js" defer></script>
+  <script src="js/realtime.js" defer></script>
   <script src="js/data.js" defer></script>
   <script src="js/storage.js" defer></script>
+  <script src="js/personal-events.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/class-sessions.js" defer></script>
   <script src="js/dashboard.js" defer></script>
@@ -92,26 +94,16 @@
       </div>
     </div>
   </main>
-  <!-- ໜ້າຕ່າງແກ້ໄຂ: ໃຊ້ຮ່ວມກັນສຳລັບຄາບຮຽນ, ການຈອງ ແລະກິດຈະກຳ -->
+  <!-- ໜ້າຕ່າງແກ້ໄຂການຈອງ ແລະກິດຈະກຳສ່ວນຕົວ -->
   <dialog id="modal" aria-labelledby="modal-title">
     <header class="modal-header">
       <h2 id="modal-title">
-        <span data-mode="class" hidden>ລາຍລະອຽດຄາບຮຽນ</span>
         <span data-mode="book" hidden>ຈອງຫ້ອງ <span id="booking-room"></span></span>
         <span data-mode="event" hidden>ກິດຈະກຳສ່ວນຕົວ</span>
       </h2>
       <button id="close" type="button" aria-label="ປິດ">✕</button>
     </header>
     <div id="modal-body">
-      <section data-mode="class" hidden>
-        <h3 id="class-title"></h3>
-        <p id="class-details"></p>
-        <div id="class-status"></div>
-        <div class="toolbar mt-4">
-          <button id="confirm-class" type="button">✓ ຢືນຢັນ</button>
-          <button id="cancel-class" type="button" class="danger">× ຍົກເລີກຄາບ</button>
-        </div>
-      </section>
       <p class="muted" data-mode="book" hidden>ການຈອງບໍ່ໄດ້ປ່ຽນສະຖານະການໃຊ້ງານຈິງ.</p>
       <form id="editor" novalidate>
         <div id="title-field">
@@ -145,7 +137,6 @@
         <footer class="modal-footer">
           <button type="button" class="action-button" data-action="dismiss">ຍົກເລີກ</button>
           <button class="primary action-button" type="submit">
-            <span data-mode="class" hidden>ບັນທຶກການປັບເວລາ</span>
             <span data-mode="book event">ບັນທຶກ</span>
           </button>
           <button id="delete-event" type="button" class="danger" hidden>ລຶບກິດຈະກຳ</button>
@@ -189,9 +180,6 @@
   <template id="status-pending">
     <span class="badge gray">◷ ລໍຖ້າຢືນຢັນ</span>
   </template>
-  <template id="status-rescheduled">
-    <span class="badge yellow">↻ ປັບເວລາ</span>
-  </template>
   <template id="status-cancelled">
     <span class="badge red">× ຍົກເລີກ</span>
   </template>
@@ -216,6 +204,8 @@
   <!-- ຂໍ້ຄວາມແຈ້ງເຕືອນ: ແກ້ໄຂພາສາລາວໄດ້ທີ່ນີ້ -->
   <template id="messages">
     <span data-message="saved">✓ ບັນທຶກສຳເລັດ</span>
+    <span data-message="events-unavailable">⚠ ໂຫຼດກິດຈະກຳສ່ວນຕົວບໍ່ສຳເລັດ. ກະລຸນາໂຫຼດໜ້າຄືນໃໝ່.</span>
+    <span data-message="event-failed">⚠ ບັນທຶກການປ່ຽນແປງບໍ່ສຳເລັດ. ກະລຸນາລອງໃໝ່.</span>
     <span data-message="save-failed">⚠ ບໍ່ສາມາດບັນທຶກໃນອຸປະກອນນີ້</span>
     <span data-message="storage-unavailable">⚠ ອ່ານຂໍ້ມູນບໍ່ໄດ້ ຫຼື localStorage ບໍ່ພ້ອມໃຊ້ງານ. ຂໍ້ມູນເກົ່າບໍ່ໄດ້ຖືກຂຽນທັບ.</span>
     <span data-message="required">ກະລຸນາປ້ອນຂໍ້ມູນ</span>

@@ -14,7 +14,7 @@ function vientianeDate(date = new Date()) {
 }
 
 function weekdayInVientiane(date) {
-  return new Date(`${date}T12:00:00+07:00`).getDay();
+  return new Date(`${date}T12:00:00+07:00`).getUTCDay();
 }
 
 async function loadClassSessions() {
@@ -56,7 +56,7 @@ async function loadClassSessions() {
       const saved = sessions.get(`${schedule.id}:${date}`);
       occurrences.push({
         id: saved?.id || `${schedule.id}:${date}`, scheduleId: schedule.id, originalDate: date,
-        title: subjects.get(schedule.subject_id) || '—', date,
+        title: subjects.get(schedule.subject_id) || '—', date: saved?.session_date || date,
         start: saved?.starts || schedule.starts, end: saved?.ends || schedule.ends,
         room: saved?.room || schedule.room || null,
         status: classStatusLabels[saved?.status] ? saved.status : 'pending'

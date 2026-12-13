@@ -11,7 +11,7 @@ function renderCalendarPage() {
   $('#selected-heading').textContent = fmt(selectedDate);
   renderCalendar(month);
   renderClasses($('#selected-classes'), selectedDate);
-  renderEvents($('#selected-events'), db.events.filter(item => item.date === selectedDate));
+  renderEvents($('#selected-events'), personalEvents.filter(item => item.date === selectedDate));
 }
 
 document.addEventListener('click', event => {
@@ -39,3 +39,5 @@ renderPage();
 
 // Sync class statuses from Supabase once the verified session is ready.
 loadClassSessions().then(loaded => { if (loaded) renderPage(); });
+
+refreshPersonalEvents();
